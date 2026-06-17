@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Домоуправител Web PRO</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <section id="authPage" class="auth-page">
+    <div class="auth-card">
+      <h1>Домоуправител Web PRO</h1>
+      <p>Вход за касиер / админ</p>
+      <input id="authEmail" type="email" placeholder="Имейл" />
+      <input id="authPassword" type="password" placeholder="Парола" />
+      <button onclick="login()">Вход</button>
+      <p id="authMsg" class="msg"></p>
+      <p class="small-note">Регистрацията е изключена. Влиза се само със създадения акаунт.</p>
+    </div>
+  </section>
+
+  <section id="appPage" class="hidden">
+    <header class="topbar">
+      <div>
+        <h1>Домоуправител Web PRO</h1>
+        <p>26 апартамента • първи месец Юни 2026 • евро €</p>
+      </div>
+      <div class="top-actions">
+        <button onclick="exportTxt()">Експорт TXT</button>
+        <button onclick="window.print()">Печат</button>
+        <button class="danger" onclick="logout()">Изход</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-page="dashboard">Начало</button>
+      <button class="tab" data-page="settings">Настройки</button>
+      <button class="tab" data-page="apartments">Апартаменти</button>
+      <button class="tab" data-page="monthly">Месец</button>
+      <button class="tab" data-page="charges">Задължения</button>
+      <button class="tab" data-page="payments">Плащания</button>
+      <button class="tab" data-page="debtors">Длъжници</button>
+      <button class="tab" data-page="reports">Отчети</button>
+      <button class="tab" data-page="receipt">Разписка</button>
+    </nav>
+
+    <main>
+      <section id="dashboard" class="page active">
+        <div class="card">
+          <h2>Dashboard</h2>
+          <div class="instructions">
+            <b>Какво показва:</b>
+            <ol>
+              <li>Бърз преглед на входа.</li>
+              <li>Общо начислено, събрано, длъжници и фонд ремонт.</li>
+              <li>Данните се обновяват автоматично от задълженията и плащанията.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><span>Общо начислено</span><b id="dash_charged">0.00 €</b></div>
+          <div class="kpi"><span>Общо събрано</span><b id="dash_paid">0.00 €</b></div>
+          <div class="kpi debt-kpi"><span>Просрочени суми</span><b id="dash_debt">0.00 €</b></div>
+          <div class="kpi"><span>Наличност</span><b id="dash_balance">0.00 €</b></div>
+          <div class="kpi"><span>Брой длъжници</span><b id="dash_debtors">0</b></div>
+          <div class="kpi"><span>Фонд ремонт</span><b id="dash_repair">0.00 €</b></div>
+        </div>
+      </section>
+
+      <section id="settings" class="page">
+        <div class="card">
+          <h2>Настройки</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Попълни име на входа, адрес, домоуправител и касиер.</li>
+              <li>Чистачка и такса асансьор са по човек.</li>
+              <li>Фонд ремонт вече НЕ се смята по кв.м, а се взема като фиксирана сума от всеки апартамент.</li>
+              <li>Натисни „Запази настройки“.</li>
+            </ol>
+          </div>
+          <div class="grid">
+            <label>Име на входа <input id="building_name"></label>
+            <label>Адрес <input id="address"></label>
+            <label>Домоуправител <input id="manager"></label>
+            <label>Касиер <input id="cashier"></label>
+            <label>Такса чистачка на човек (€) <input id="cleaner_per_person" type="number" step="0.01"></label>
+            <label>Такса асансьор на човек (€) <input id="elevator_per_person" type="number" step="0.01"></label>
+          </div>
+          <button onclick="saveSettings()">Запази настройки</button>
+        </div>
+      </section>
+
+      <section id="apartments" class="page">
+        <div class="card">
+          <h2>Апартаменти</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Провери дали има апартаменти от 1 до 26.</li>
+              <li>Попълни собственик, телефон, брой живущи и фонд ремонт.</li>
+              <li>Фонд ремонт е фиксираната месечна сума от старата книга за всеки апартамент.</li>
+              <li>Ап. 1–5 не плащат ток асансьор, но плащат такса асансьор.</li>
+              <li>Натисни „Запази всички апартаменти“.</li>
+            </ol>
+          </div>
+          <div class="actions">
+            <button onclick="seedApartments(true)">Създай/провери 26 апартамента</button>
+            <button onclick="fillRepairDefaults()">Зареди фонд ремонт от старата книга</button>
+            <button class="primary" onclick="saveAllApartments()">Запази всички апартаменти</button>
+          </div>
+          <div class="table-wrap"><table id="apartmentsTable"></table></div>
+        </div>
+      </section>
+
+      <section id="monthly" class="page">
+        <div class="card">
+          <h2>Месечни сметки</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Избери месеца – първият е Юни 2026.</li>
+              <li>Въведи общата сметка за ток стълбище.</li>
+              <li>Въведи общата сметка за ток асансьор.</li>
+              <li>Натисни „Запази месечни сметки“.</li>
+              <li>Натисни „Генерирай/обнови задължения“.</li>
+              <li>Ако после промениш тока, пак натисни „Запази“ и „Генерирай/обнови“ – задълженията ще се преизчислят.</li>
+            </ol>
+          </div>
+          <div class="grid">
+            <label>Месец <select id="expense_month"></select></label>
+            <label>Ток стълбище общо (€) <input id="stairs_power_total" type="number" step="0.01"></label>
+            <label>Ток асансьор общо (€) <input id="elevator_power_total" type="number" step="0.01"></label>
+          </div>
+          <div class="actions">
+            <button onclick="saveMonthlyExpense()">Запази месечни сметки</button>
+            <button class="primary" onclick="generateCharges()">Генерирай/обнови задължения</button>
+          </div>
+          <div class="table-wrap"><table id="expensesTable"></table></div>
+        </div>
+      </section>
+
+      <section id="charges" class="page">
+        <div class="card">
+          <h2>Задължения</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Този лист се пълни след „Генерирай/обнови задължения“ в раздел „Месец“.</li>
+              <li>Колоните за такси се изчисляват автоматично.</li>
+              <li>Само „Стари“ може да се редактира ръчно.</li>
+              <li>Ако смениш ток стълбище/асансьор за месеца, върни се в „Месец“ и генерирай отново.</li>
+            </ol>
+          </div>
+          <div class="table-wrap"><table id="chargesTable"></table></div>
+        </div>
+      </section>
+
+      <section id="payments" class="page">
+        <div class="card">
+          <h2>Плащания / История на плащанията</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Избери дата, апартамент и месец.</li>
+              <li>Въведи получената сума.</li>
+              <li>Натисни „Добави плащане“.</li>
+              <li>Сайтът автоматично създава номер на разписка от вида 2026-0001.</li>
+              <li>Плащания не се трият. При грешка се използва „Анулирай“.</li>
+            </ol>
+          </div>
+          <div class="grid">
+            <label>Дата <input id="pay_date" type="date"></label>
+            <label>Апартамент <select id="pay_apartment"></select></label>
+            <label>Месец <select id="pay_month"></select></label>
+            <label>Сума (€) <input id="pay_amount" type="number" step="0.01"></label>
+            <label>Бележка <input id="pay_note"></label>
+          </div>
+          <button onclick="addPayment()">Добави плащане</button>
+          <div class="table-wrap"><table id="paymentsTable"></table></div>
+        </div>
+      </section>
+
+      <section id="debtors" class="page">
+        <div class="card">
+          <h2>Длъжници</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Тук нищо не се пише ръчно.</li>
+              <li>Показват се само апартаменти с неплатен остатък.</li>
+              <li>Редовете са оцветени според размера на дълга.</li>
+            </ol>
+          </div>
+          <div class="table-wrap"><table id="debtorsTable"></table></div>
+        </div>
+      </section>
+
+      <section id="reports" class="page">
+        <div class="card">
+          <h2>Отчети</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Тук се вижда общият баланс на входа.</li>
+              <li>Данните се изчисляват автоматично от задълженията и плащанията.</li>
+              <li>Фонд ремонт се изчислява от фиксираните суми по апартаменти.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><span>Общо начислено</span><b id="kpi_charged">0.00 €</b></div>
+          <div class="kpi"><span>Общо събрано</span><b id="kpi_paid">0.00 €</b></div>
+          <div class="kpi debt-kpi"><span>Просрочени суми</span><b id="kpi_debt">0.00 €</b></div>
+          <div class="kpi"><span>Наличност</span><b id="kpi_balance">0.00 €</b></div>
+          <div class="kpi"><span>Фонд ремонт начислен</span><b id="kpi_repair">0.00 €</b></div>
+        </div>
+        <div class="card">
+          <h2>Отделен отчет за фонд ремонт</h2>
+          <div class="table-wrap"><table id="repairReportTable"></table></div>
+        </div>
+        <div class="card">
+          <h2>Отчет за общо събрание</h2>
+          <button onclick="generateMeetingReport()">Генерирай отчет</button>
+          <button onclick="window.print()">Печат / Запази като PDF</button>
+          <div id="meetingReport" class="meeting-report"></div>
+        </div>
+      </section>
+
+      <section id="receipt" class="page">
+        <div class="card receipt-card">
+          <h2>Разписка</h2>
+          <div class="instructions">
+            <b>Как се използва:</b>
+            <ol>
+              <li>Първо добави плащане в раздел „Плащания“.</li>
+              <li>После избери разписката от падащото меню.</li>
+              <li>Натисни „Печат на разписка“.</li>
+            </ol>
+          </div>
+          <label>Избери плащане <select id="receiptSelect" onchange="renderReceipt()"></select></label>
+          <div id="receiptBox"></div>
+          <button onclick="window.print()">Печат / Запази като PDF</button>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
